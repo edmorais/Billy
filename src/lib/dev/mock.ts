@@ -163,7 +163,7 @@ export function installMock() {
         case "plugin:updater|check":
           // With ?update, pretend a newer version exists.
           return new URLSearchParams(location.search).has("update")
-            ? { rid: 1, currentVersion: "1.3.0", version: "1.3.1", date: null, body: "Faster covers and small fixes.", rawJson: {} }
+            ? { rid: 1, currentVersion: "1.3.0", version: "1.3.1", date: null, body: "The reader no longer shows the Image tool, which did nothing.\n\n- Images that are already in a PDF still show.\n\n---\n\nDownload `Billy_…_x64-setup.exe` below and run it.", rawJson: {} }
             : null;
         case "get_settings":
           return { ...appSettings };

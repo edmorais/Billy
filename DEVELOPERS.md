@@ -101,6 +101,8 @@ $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:USERPROFILE\.tauri\billy.key"
 
 ## Releasing
 
+Every release needs notes in `CHANGELOG.md`: a `## <version> (date)` heading, a one-line summary (the update banner shows it), and the details. The release workflow puts them on the GitHub release, and stops if they are missing. Preview them with `node scripts/release-notes.mjs <version>`.
+
 1. Set the new version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
 2. Commit, then tag the commit with the same version and push the tag:
 

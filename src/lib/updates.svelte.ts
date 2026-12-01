@@ -40,6 +40,25 @@ export function initUpdates(saved: Record<string, unknown> | undefined) {
   }
 }
 
+/** The releases' notes on GitHub, where the update banner's "What's new" leads. */
+export function releaseUrl(version: string): string {
+  return `https://github.com/edmorais/Billy/releases/tag/v${version}`;
+}
+
+/**
+ * The one-line summary of a release's notes: their first paragraph (see CHANGELOG.md), as
+ * plain text. Releases before the changelog have no summary.
+ */
+export function noteSummary(notes: string): string {
+  for (const raw of notes.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^(#|-|\*|---|Download )/.test(line)) return "";
+    return line.replace(/\*\*|__|`/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  }
+  return "";
+}
+
 export function setAutoUpdates(on: boolean) {
   updates.auto = on;
   save();

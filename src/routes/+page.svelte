@@ -23,7 +23,8 @@
   import HistoryBar from "$lib/components/HistoryBar.svelte";
   import RenameDialog from "$lib/components/RenameDialog.svelte";
   import { applyTheme, readThemeSettings } from "$lib/theme.svelte";
-  import { initUpdates, installUpdate, updates } from "$lib/updates.svelte";
+  import { initUpdates, installUpdate, noteSummary, releaseUrl, updates } from "$lib/updates.svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
   import { display, initDisplay, setSidebarWidth, SIDEBAR_DEFAULT } from "$lib/display.svelte";
 
   // Dragging the edge between the sidebar and the main area.
@@ -860,7 +861,8 @@
         {:else}
           <span>
             <strong>Billy {updates.version} is available.</strong>
-            {#if updates.notes}<span class="notes">{updates.notes}</span>{/if}
+            {#if noteSummary(updates.notes)}<span class="notes">{noteSummary(updates.notes)}</span>{/if}
+            <button class="link whats-new" onclick={() => openUrl(releaseUrl(updates.version)).catch(showError)}>What's new</button>
           </span>
           <span class="spacer"></span>
           <button class="btn" onclick={() => (updates.dismissed = updates.version)}>Later</button>
@@ -1155,6 +1157,10 @@
   .update-banner .notes {
     margin-left: 6px;
     color: var(--muted);
+  }
+
+  .update-banner .whats-new {
+    margin-left: 8px;
   }
 
   .link {

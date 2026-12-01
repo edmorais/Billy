@@ -28,6 +28,17 @@ jobs:
           node-version: lts/*
           cache: npm
 
+      # The release's text comes from CHANGELOG.md; a version without notes stops here.
+      - name: Read the release notes
+        id: notes
+        shell: pwsh
+        run: |
+          $notes = node scripts/release-notes.mjs "${{ github.ref_name }}"
+          if ($LASTEXITCODE -ne 0) { throw "No release notes for ${{ github.ref_name }} in CHANGELOG.md." }
+          "body<<BILLY_NOTES_END" >> $env:GITHUB_OUTPUT
+          $notes >> $env:GITHUB_OUTPUT
+          "BILLY_NOTES_END" >> $env:GITHUB_OUTPUT
+
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
@@ -55,10 +66,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Billy ${{ github.ref_name }}
-          releaseBody: |
-            Download `Billy_…_x64-setup.exe` below and run it. Billy installs for your user account only.
-
-            If you already have Billy, it offers this update by itself.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true

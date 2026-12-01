@@ -1,0 +1,103 @@
+# What's new in Billy
+
+Each release starts with a one-line summary. Billy's update banner shows that line, and the release page on GitHub shows the whole section.
+
+## 1.3.1 (1 December 2026)
+
+The reader no longer shows the Image tool, which did nothing.
+
+- Images that are already in a PDF still show on the page and in Notes.
+
+## 1.3.0 (1 December 2026)
+
+You can rename a document or move it to the Recycle Bin from its right-click menu.
+
+- **Rename…** keeps the ".pdf" ending and never replaces another file. The document keeps its favorite, read status, annotations and place in the history.
+- **Move to Recycle Bin…** asks first. You can restore the file from the Recycle Bin. Billy forgets the document in every library, so a restored file comes back without its favorite, read status or annotations.
+- These are the only times Billy changes a file in your folders, apart from **Save to original file** in the reader. Each one asks first.
+
+## 1.2.0 (1 December 2026)
+
+A new reader, the same as Expedite's, with one toolbar, a sidebar for pages and the outline, and a Notes panel.
+
+- **One toolbar** for pages, zoom, page layout (scrolling and spreads), presenting, rotating, the annotation tools, printing, notes and find.
+- **Sidebar** with page thumbnails and the document's outline.
+- **Notes** lists the annotations in the PDF, including the ones you just added. Click one to go to it.
+- **Tool options:** colors for the highlighter, text and pen, the text size, and the pen's thickness and opacity. Billy remembers them. With an annotation selected, they change that annotation.
+- **Present** (Ctrl+L) shows the document full screen, one page at a time on black. Click, or use the arrow keys, to turn pages. Escape stops.
+- **Find** has match case and whole words, and counts the matches.
+- The sidebar and Notes panel open as you left them.
+- After you save annotations, the document reopens at the same place, so later changes build on what you saved.
+- Some things from the old reader are gone: the signature tool, document properties, and the attachments and layers panels.
+
+## 1.1.1 (25 November 2026)
+
+The sidebar lists Libraries, Folders and History, in that order, and scrolls as one.
+
+- History sits at the bottom of the sidebar when there is room.
+- When the sections don't fit, they scroll together, with no separate scroll bar for the folders.
+- Click the History heading to collapse or expand it. Billy remembers which.
+
+## 1.1.0 (24 November 2026)
+
+A history of the documents you open, and six more color themes.
+
+- **History** in the sidebar shows the last five documents you opened, in any library. The arrow next to it opens the History view.
+- **The History view** lists up to 100 documents, newest first, and can show one library only.
+- **Settings → History:** turn the history on or off, choose how many documents the view lists, or clear it.
+- **Six new color themes:** Dusk, Ember, Saffron, Olive, Indigo and Midnight.
+- Favorites and read status set from the history go to the document's own library.
+- More space between the sidebar's sections.
+
+## 1.0.3 (23 November 2026)
+
+Documents open at Page fit, and Settings has a Reader section.
+
+- **Settings → Reader:** choose how documents open: the zoom (Automatic, Page fit or Actual size), the scrolling and the spreads.
+- Billy still opens each document at the page you were reading.
+
+## 1.0.2 (23 November 2026)
+
+Billy opens as you left it.
+
+- The window comes back at the same size and place, and maximized if it was.
+- Billy opens the library you were in, with its view, its open folder and its expanded folders.
+- A change to the view is saved at once, so it is kept even if you close Billy right after.
+
+## 1.0.1 (22 November 2026)
+
+Clearer settings, with their sections listed on the left.
+
+- **Settings** has Appearance, Updates and About. **Library settings** has General, Folders, Ignored folders and, when there are any, Missing files.
+- While a dialog is open, you can still move, maximize, minimize and close the window.
+- About says who made Billy.
+
+## 1.0.0-rc.2 (22 November 2026)
+
+Covers that went missing are made again by themselves.
+
+- At startup, Billy makes again any cover whose image is gone. A cover that fails to load is made again too.
+- **Library settings → Rebuild covers** makes all of a library's covers again.
+- Cleaning up now deletes only the covers of documents Billy has just forgotten.
+
+## 1.0.0-rc (22 November 2026)
+
+A new, full-size app icon, and less left behind when you delete a library.
+
+- Deleting a library, or removing a folder from it, also forgets the documents no library uses any more, and their covers.
+
+## 0.9.6 (22 November 2026)
+
+Syncing a big folder works in one go, and you can leave subfolders out.
+
+- A sync no longer stops with "database is locked" after about 200 PDFs.
+- **Ignore a subfolder:** right-click it and choose **Ignore this folder**. Library settings lists the ignored folders, to bring them back.
+
+## 0.9.5 (21 November 2026)
+
+The first release of Billy.
+
+- Libraries of folders, with real covers, favorites and read status.
+- Several grid and list views, sorting, search, and the documents in subfolders.
+- A reader with annotations, saved in Billy's own copy, or into the file if you choose.
+- Syncing by hand or automatically, light and dark mode, color and type themes, and updates.
