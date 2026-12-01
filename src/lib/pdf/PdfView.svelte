@@ -612,7 +612,6 @@
     { id: "HIGHLIGHT", label: "Highlight", icon: "highlighter" },
     { id: "FREETEXT", label: "Text", icon: "text" },
     { id: "INK", label: "Draw", icon: "draw" },
-    { id: "STAMP", label: "Image", icon: "image" },
   ];
 
   function setTool(id: keyof Pdfjs["lib"]["AnnotationEditorType"]) {

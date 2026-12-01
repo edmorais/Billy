@@ -40,7 +40,7 @@
 {#if loading && !items}
   <p class="muted empty">Reading the annotations…</p>
 {:else if items && !items.length}
-  <p class="muted empty">This PDF has no annotations. Use the highlight, text, drawing and image tools to add some.</p>
+  <p class="muted empty">This PDF has no annotations. Use the highlight, text and drawing tools to add some.</p>
 {:else if items}
   <ul>
     {#each items as a (a.id)}
