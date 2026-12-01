@@ -47,7 +47,7 @@ src-tauri/resources/pdfium.dll
 src-tauri/resources/pdfium.version
 src-tauri/resources/pdfium-LICENSE.txt
 
-# PDF.js viewer, downloaded by scripts/fetch-pdfjs.ps1
+# PDF.js data files, copied from node_modules by scripts/copy-pdfjs.mjs
 static/pdfjs/
 
 # Local Claude Code settings

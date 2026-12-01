@@ -1,17 +1,19 @@
 <script lang="ts">
-  // The reader: Mozilla's PDF.js viewer in an iframe, with Billy's own bar on top.
+  // The reader: Billy's own bar on top of the PDF view (PDF.js, with the same toolbar and
+  // panels as Expedite's reader).
   //
   // PDF.js gets the document through a range transport: it asks for the byte ranges it needs
   // and Billy's backend reads them from disk, so big books open quickly and nothing is served
-  // over a URL. Annotations are saved by Billy, never by PDF.js's own download button.
+  // over a URL. Annotations are saved by Billy.
   import { onDestroy, onMount } from "svelte";
-  import { readerPrefs } from "$lib/readerPrefs.svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, type Doc, type OpenInfo, type PdfSource, type SavedPdf } from "$lib/api";
   import { displayName, formatSize } from "$lib/view";
-  import { currentPalette, theme } from "$lib/theme.svelte";
   import Icon from "./Icon.svelte";
   import ContextMenu, { type MenuEntry } from "./ContextMenu.svelte";
+  import PdfView, { type ViewPlace } from "$lib/pdf/PdfView.svelte";
+  import type { PdfSource as Bytes } from "$lib/pdf/pdfjs";
 
   interface Props {
     doc: Doc;
@@ -51,104 +53,19 @@
     reportError(text);
   };
 
-  /** Bytes per request. PDF.js asks for ranges in multiples of this. */
-  const CHUNK = 256 * 1024;
-
-  let frame: HTMLIFrameElement;
-  let viewerWindow: any = null;
-  let app: any = null;
+  let view: PdfView | undefined = $state();
   let info = $state<OpenInfo | null>(null);
   let source = $state<PdfSource>("original");
+  /** What the PDF view shows; a new value opens it afresh. */
+  let opened = $state<{ bytes: Bytes; startPage: number | null; startPlace: ViewPlace | null; key: number } | null>(null);
+  let currentPage = 1;
   let dirty = $state(false);
   let busy = $state(false);
-  let loading = $state(true);
+  let presenting = $state(false);
   let choice = $state<"changed" | "unsaved" | null>(null);
   let choose: ((answer: string) => void) | null = null;
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
-  let dirtyTimer: ReturnType<typeof setInterval> | undefined;
   let pageTimer: ReturnType<typeof setTimeout> | undefined;
-
-  let viewerReady: Promise<void>;
-  let resolveReady: () => void;
-  viewerReady = new Promise((resolve) => (resolveReady = resolve));
-
-  // PDF.js tells the parent page when it has loaded, before it starts. This is where its
-  // options are set.
-  function onViewerLoaded(event: Event) {
-    const w = (event as CustomEvent).detail?.source;
-    if (!frame || w !== frame.contentWindow) return;
-    viewerWindow = w;
-    const options = w.PDFViewerApplicationOptions;
-    options.set("disablePreferences", true);
-    options.set("defaultUrl", "");
-    options.set("disableHistory", true);
-    options.set("viewOnLoad", 1); // Billy restores the last page itself.
-    options.set("enableScripting", false);
-    options.set("enableSignatureEditor", true);
-    options.set("enableHighlightFloatingButton", true);
-    options.set("enableAltTextModelDownload", false);
-    options.set("viewerCssTheme", theme.mode === "dark" ? 2 : 1);
-    // How documents open, from Settings > Reader.
-    options.set("defaultZoomValue", readerPrefs.zoom);
-    options.set("scrollModeOnLoad", readerPrefs.scroll);
-    options.set("spreadModeOnLoad", readerPrefs.spread);
-
-    // The viewer's own security policy allows stylesheets from the app, not inline styles.
-    const link = w.document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = "/billy-viewer.css";
-    w.document.head.append(link);
-    w.addEventListener("keydown", onKeydown, true);
-    themeViewer();
-
-    w.PDFViewerApplication.initializedPromise.then(() => {
-      app = w.PDFViewerApplication;
-      resolveReady();
-    });
-  }
-
-  document.addEventListener("webviewerloaded", onViewerLoaded);
-
-  /** Gives PDF.js's toolbar and surroundings Billy's colors and light or dark mode. Pages keep
-   *  their own colors. */
-  function themeViewer() {
-    const w = viewerWindow;
-    if (!w) return;
-    const root = w.document.documentElement as HTMLElement;
-    const p = currentPalette();
-    const mix = (color: string, amount: number, base = "transparent") => `color-mix(in srgb, ${color} ${amount}%, ${base})`;
-    const vars: Record<string, string> = {
-      "--main-color": p.fg,
-      "--body-bg-color": mix(p.fg, theme.mode === "dark" ? 6 : 12, p.bg),
-      "--toolbar-bg-color": p.panel,
-      "--sidebar-toolbar-bg-color": p.panel,
-      "--sidebar-narrow-bg-color": p.panel,
-      "--toolbar-border-color": p.line,
-      "--toolbar-icon-bg-color": p.fg,
-      "--field-color": p.fg,
-      "--field-bg-color": p.raised,
-      "--field-border-color": p.line,
-      "--button-hover-color": mix(p.fg, 10),
-      "--toggled-btn-bg-color": mix(p.accent, 28),
-      "--dropdown-btn-bg-color": p.raised,
-      "--doorhanger-bg-color": p.raised,
-      "--doorhanger-border-color": p.line,
-      "--doorhanger-hover-color": p.fg,
-      "--separator-color": p.line,
-      "--progressBar-color": p.accent,
-      "--treeitem-color": p.fg,
-      "--treeitem-hover-color": p.fg,
-    };
-    root.style.colorScheme = theme.mode;
-    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
-  }
-
-  // Follow theme changes while the reader is open.
-  $effect(() => {
-    void theme.mode;
-    void theme.colorTheme;
-    themeViewer();
-  });
 
   function onKeydown(event: KeyboardEvent) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
@@ -174,61 +91,38 @@
     });
   }
 
-  async function open(which: PdfSource, page?: number) {
+  /** Opens a version of the document: at a page, or exactly where the reader was. */
+  async function open(which: PdfSource, at?: number | ViewPlace | null) {
     if (!info) return;
-    loading = true;
     source = which;
-    await viewerReady;
-    const w = viewerWindow;
-    const size = which === "annotated" ? info.annotatedSize! : info.originalSize;
     const fileId = info.fileId;
-    // Copy each chunk into an array that belongs to the viewer's own window: PDF.js stalls
-    // on arrays whose memory belongs to this (the parent) window.
-    const read = async (begin: number, end: number) => {
-      const bytes = new Uint8Array(await api.readPdf(fileId, which, begin, end - begin));
-      const copy = new w.Uint8Array(bytes.length);
-      copy.set(bytes);
-      return copy;
+    const size = which === "annotated" ? info.annotatedSize! : info.originalSize;
+    const bytes: Bytes = {
+      size,
+      read: async (begin, end) => new Uint8Array(await api.readPdf(fileId, which, begin, end - begin)),
     };
-
-    // Small files are read in one go. Larger ones are read in ranges as PDF.js needs them.
-    // (PDF.js's range transport stalls when its first chunk already holds the whole file.)
-    let params: Record<string, unknown>;
-    if (size <= 2 * CHUNK) {
-      params = { data: await read(0, size) };
-    } else {
-      const transport = new w.pdfjsLib.PDFDataRangeTransport(size, await read(0, CHUNK));
-      transport.requestDataRange = (begin: number, end: number) => {
-        read(begin, end).then(
-          (chunk) => transport.onDataRange(begin, chunk),
-          (err) => onError(String(err)),
-        );
-      };
-      // Only read what is needed to show the pages, rather than the whole book in the
-      // background. Saving reads the rest when it needs it.
-      params = { range: transport, rangeChunkSize: CHUNK, disableAutoFetch: true };
-    }
-
-    const startPage = page ?? info.lastPage ?? 1;
-    const restore = () => {
-      app.eventBus.off("pagesinit", restore);
-      if (startPage > 1 && startPage <= app.pagesCount) app.page = startPage;
-      loading = false;
-    };
-    app.eventBus.on("pagesinit", restore);
-    try {
-      await app.open({ ...params, filename: info.name });
-    } catch (err) {
-      loading = false;
-      onError(`Billy could not open this PDF: ${err}`);
-    }
+    const startPlace = at && typeof at === "object" ? at : null;
+    const startPage = startPlace ? startPlace.page : ((at as number | undefined) ?? info.lastPage ?? null);
+    currentPage = startPage ?? 1;
     dirty = false;
+    opened = { bytes, startPage, startPlace, key: (opened?.key ?? 0) + 1 };
   }
 
-  function onPageChanging(event: { pageNumber: number }) {
+  function onPage(pageNumber: number) {
+    currentPage = pageNumber;
     clearTimeout(pageTimer);
     const fileId = doc.fileId;
-    pageTimer = setTimeout(() => api.setLastPage(fileId, event.pageNumber).catch(() => {}), 500);
+    pageTimer = setTimeout(() => api.setLastPage(fileId, pageNumber).catch(() => {}), 500);
+  }
+
+  /** Presenting fills the screen: the window goes full screen, and Billy's bars step aside. */
+  async function togglePresent() {
+    presenting = !presenting;
+    try {
+      await getCurrentWindow().setFullscreen(presenting);
+    } catch {
+      // Not in a Tauri window (the development mock): the view still presents in the window.
+    }
   }
 
   /** Bytes of the open version that are sent along with an appended save, as a check. */
@@ -240,7 +134,8 @@
    * the rest from disk. That keeps saving cheap even for books of hundreds of megabytes.
    */
   async function currentSave(): Promise<SavedPdf> {
-    const data: Uint8Array = await app.pdfDocument.saveDocument();
+    const data = await view?.saveBytes();
+    if (!data) throw new Error("The document is not open yet.");
     const baseLen = (source === "annotated" ? info?.annotatedSize : info?.originalSize) ?? 0;
     if (baseLen > PROBE && data.length > baseLen) {
       const body = new Uint8Array(PROBE + data.length - baseLen);
@@ -255,13 +150,13 @@
   }
 
   function markSaved() {
-    app.pdfDocument?.annotationStorage.resetModified();
+    view?.markSaved();
     dirty = false;
   }
 
   /** Saves the annotations in Billy's own folder. */
   async function save(): Promise<boolean> {
-    if (!app?.pdfDocument || busy) return false;
+    if (!view || !opened || busy) return false;
     busy = true;
     noteIfLarge("Saving annotations");
     try {
@@ -269,6 +164,11 @@
       markSaved();
       doc.annotated = true;
       onChanged();
+      // Reopen the saved version where the reader is, so later changes (deleting an annotation
+      // just saved, say) build on it.
+      const place = view?.currentPlace() ?? currentPage;
+      info = await api.openDocument(doc.fileId);
+      await open("annotated", place);
       onNotice("Annotations saved in Billy. The original file is unchanged.");
       return true;
     } catch (err) {
@@ -280,7 +180,7 @@
   }
 
   async function saveToOriginal() {
-    if (!app?.pdfDocument || !info) return;
+    if (!view || !info) return;
     const large = info.originalSize > LARGE ? `\n\nThis file is large (${formatSize(info.originalSize)}), so saving can take a minute or two.` : "";
     const confirmed = await ask(
       `Write the annotations into the original file?\n\n${info.path}\n\nThis changes the file in your folder, and other PDF readers will show the annotations. Billy's saved annotations for it are then removed.${large}`,
@@ -289,7 +189,7 @@
     if (!confirmed) return;
     busy = true;
     noteIfLarge("Saving to the original file");
-    const page = app.page;
+    const page = view?.currentPlace() ?? currentPage;
     try {
       await api.saveToOriginal(doc.fileId, await currentSave());
       markSaved();
@@ -307,7 +207,7 @@
   }
 
   async function exportCopy() {
-    if (!app?.pdfDocument) return;
+    if (!view) return;
     busy = true;
     noteIfLarge("Preparing the copy");
     try {
@@ -327,7 +227,7 @@
       { title: "Discard annotations", kind: "warning", okLabel: "Discard", cancelLabel: "Cancel" },
     );
     if (!confirmed) return;
-    const page = app?.page;
+    const page = view?.currentPlace() ?? currentPage;
     try {
       await api.discardAnnotations(doc.fileId);
       doc.annotated = false;
@@ -388,26 +288,19 @@
         true,
       );
     }
-    await viewerReady;
-    app.eventBus.on("pagechanging", onPageChanging);
-    dirtyTimer = setInterval(() => {
-      if (app) dirty = !!app._annotationStorageModified;
-    }, 400);
     await open(which);
   });
 
   onDestroy(() => {
-    document.removeEventListener("webviewerloaded", onViewerLoaded);
     window.removeEventListener("keydown", onParentKeydown, true);
-    viewerWindow?.removeEventListener("keydown", onKeydown, true);
-    app?.eventBus.off("pagechanging", onPageChanging);
-    clearInterval(dirtyTimer);
     clearTimeout(pageTimer);
     clearTimeout(messageTimer);
+    if (presenting) getCurrentWindow().setFullscreen(false).catch(() => {});
   });
 </script>
 
-<div class="reader">
+<div class="reader" class:presenting>
+  {#if !presenting}
   <header>
     <button class="icon-btn" title="Back to the library (Alt+Left)" aria-label="Back to the library" onclick={close}>
       <Icon name="arrow-left" />
@@ -452,11 +345,25 @@
       </button>
     </div>
   </header>
+  {/if}
 
   <div class="viewer">
-    <iframe bind:this={frame} src="/pdfjs/web/viewer.html?file=" title="PDF viewer"></iframe>
-    {#if loading}
-      <div class="loading">Opening…</div>
+    {#if opened}
+      {#key opened.key}
+        <PdfView
+          bind:this={view}
+          source={opened.bytes}
+          name={doc.name}
+          startPage={opened.startPage}
+          startPlace={opened.startPlace}
+          active={!choice && !menu}
+          {presenting}
+          {onPage}
+          onModified={(m) => (dirty = m)}
+          {onError}
+          onTogglePresent={togglePresent}
+        />
+      {/key}
     {/if}
   </div>
 </div>
@@ -603,21 +510,11 @@
     min-height: 0;
   }
 
-  iframe {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border: 0;
-  }
-
-  .loading {
-    position: absolute;
-    top: 45%;
-    left: 0;
-    right: 0;
-    text-align: center;
-    color: var(--muted);
-    pointer-events: none;
+  /* Presenting: over Billy's title bar too, edge to edge. */
+  .reader.presenting {
+    inset: 0;
+    z-index: 200;
+    background: #000;
   }
 
   .scrim {

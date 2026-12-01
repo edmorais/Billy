@@ -6,7 +6,7 @@ How to build Billy, how it is put together, and how to release it. For what Bill
 
 - **App shell:** Tauri 2, with a Rust backend in `src-tauri/` and a web UI shown in WebView2. No web server runs in release builds.
 - **UI:** Svelte 5 and TypeScript, built with Vite. SvelteKit in single-page mode (static adapter).
-- **Reader:** Mozilla PDF.js, the prebuilt viewer, in an iframe. Billy feeds it byte ranges through its backend.
+- **Reader:** Mozilla PDF.js (`pdfjs-dist`), its viewer component with Billy's own toolbar and panels (the same reader as [Expedite](https://github.com/edmorais/Expedite)'s). Billy feeds it byte ranges through its backend.
 - **Thumbnails and metadata:** PDFium, through the `pdfium-render` crate.
 - **Data:** SQLite through `rusqlite`, in `%APPDATA%\Billy\billy.db`. Thumbnails in `%LOCALAPPDATA%\Billy\thumbs`.
 
@@ -25,15 +25,13 @@ Install the npm dependencies:
 npm install
 ```
 
-Download the pinned PDFium library (thumbnails) and PDF.js viewer (reader). Both scripts check a SHA-256 hash before using the download:
+Download the pinned PDFium library (thumbnails). The script checks a SHA-256 hash before using the download:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\fetch-pdfium.ps1
 ```
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\fetch-pdfjs.ps1
-```
+PDF.js (the reader) comes from npm as `pdfjs-dist`. Before `npm run dev` and `npm run build`, `scripts/copy-pdfjs.mjs` copies the data files it loads at run time (character maps, fonts, decoders) to `static/pdfjs`.
 
 ## Running
 
@@ -107,11 +105,11 @@ $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:USERPROFILE\.tauri\billy.key"
 2. Commit, then tag the commit with the same version and push the tag:
 
 ```powershell
-git tag v1.1.1
+git tag v1.2.0
 ```
 
 ```powershell
-git push origin v1.1.1
+git push origin v1.2.0
 ```
 
 The Release workflow (`.github/workflows/release.yml`) checks that the tag matches the version, runs the tests, builds and signs Billy, and publishes a GitHub Release with the installer and `latest.json`.
