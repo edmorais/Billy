@@ -388,6 +388,68 @@ pub fn add_root(app: AppHandle, state: State<AppState>, library_id: i64, path: S
     Ok(root)
 }
 
+/// The path of a document Billy may change on the user's request: a known file, on disk, inside
+/// one of the libraries' folders.
+fn changeable_path(conn: &rusqlite::Connection, file_id: i64) -> Result<PathBuf> {
+    let path: String = conn
+        .query_row("SELECT path FROM files WHERE id = ?1", [file_id], |r| r.get(0))
+        .map_err(|_| Error::msg("Billy no longer knows this document."))?;
+    let mut stmt = conn.prepare("SELECT path FROM roots")?;
+    let inside = stmt
+        .query_map([], |r| r.get::<_, String>(0))?
+        .filter_map(|r| r.ok())
+        .any(|root| libraries::is_inside(&path, &root));
+    if !inside {
+        return Err(Error::msg("This document is not in any of your libraries' folders."));
+    }
+    let path = PathBuf::from(path);
+    if !path.is_file() {
+        return Err(Error::msg("This file is no longer on disk."));
+    }
+    Ok(path)
+}
+
+/// Renames a document's file, in its folder. Returns its new path.
+#[tauri::command]
+pub fn rename_document(state: State<AppState>, file_id: i64, new_name: String) -> Result<String> {
+    let name = fs_guard::clean_pdf_name(&new_name).map_err(Error::msg)?;
+    let conn = state.db();
+    let path = changeable_path(&conn, file_id)?;
+    let target = path.with_file_name(&name);
+    let same_file = target.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
+    if target.exists() && !same_file {
+        return Err(Error::msg(format!("A file named “{name}” is already in this folder.")));
+    }
+    // Check before renaming: the record must be able to follow the file.
+    missing::rename_path(&conn, file_id, &target.to_string_lossy())?;
+    match fs_guard::rename_file(&path, &name) {
+        Ok(renamed) => Ok(renamed.to_string_lossy().into_owned()),
+        Err(err) => {
+            let _ = missing::rename_path(&conn, file_id, &path.to_string_lossy());
+            Err(Error::msg(format!("Billy could not rename the file: {err}")))
+        }
+    }
+}
+
+/// Moves a document's file to the Recycle Bin, and forgets it in every library.
+#[tauri::command]
+pub fn delete_document(state: State<AppState>, file_id: i64) -> Result<()> {
+    let path = changeable_path(&state.db(), file_id)?;
+    fs_guard::move_to_recycle_bin(&path).map_err(|e| Error::msg(format!("Billy could not move the file to the Recycle Bin: {e}")))?;
+    let (copies, fingerprint) = missing::forget_file(&mut state.db(), file_id)?;
+    let dirs = state.dirs();
+    for copy in copies {
+        // Only ever delete inside Billy's own data folders.
+        if dirs.owns(&copy) {
+            let _ = std::fs::remove_file(copy);
+        }
+    }
+    if let Some(fp) = fingerprint {
+        let _ = crate::thumbs::remove_covers(&state.db(), &state.thumbs_dir, &[fp]);
+    }
+    Ok(())
+}
+
 /// Subfolders the library leaves out when it scans.
 #[tauri::command]
 pub fn list_ignored(state: State<AppState>, library_id: i64) -> Result<Vec<String>> {

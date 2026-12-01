@@ -183,6 +183,10 @@ export const api = {
   scanningRoots: () => invoke<number[]>("scanning_roots"),
   addRoot: (libraryId: number, path: string) => invoke<Root>("add_root", { libraryId, path }),
   removeRoot: (rootId: number, purge: boolean) => invoke<void>("remove_root", { rootId, purge }),
+  /** Renames a document's file in its folder (keeping ".pdf"). Returns its new path. */
+  renameDocument: (fileId: number, newName: string) => invoke<string>("rename_document", { fileId, newName }),
+  /** Moves a document's file to the Recycle Bin and forgets it in every library. */
+  deleteDocument: (fileId: number) => invoke<void>("delete_document", { fileId }),
   /** The most recently opened documents, newest first: in one library, or in all of them
    *  (`null`), preferring entries of `preferLibrary`. */
   listHistory: (libraryId: number | null, limit: number, preferLibrary: number | null) =>

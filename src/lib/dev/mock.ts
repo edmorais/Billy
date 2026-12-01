@@ -241,6 +241,19 @@ export function installMock() {
           return null;
         case "list_roots":
           return roots;
+        case "rename_document": {
+          const d = docs.find((x) => x.fileId === a.fileId)!;
+          const name = /\.pdf$/i.test(a.newName) ? a.newName : `${a.newName}.pdf`;
+          d.path = d.path.replace(/[^\\]+$/, name);
+          d.name = name;
+          return d.path;
+        }
+        case "delete_document": {
+          const i = docs.findIndex((x) => x.fileId === a.fileId);
+          if (i >= 0) docs.splice(i, 1);
+          opened = opened.filter((id) => id !== a.fileId);
+          return null;
+        }
         case "list_history":
           return opened
             .map((id) => docs.find((d) => d.fileId === id && !d.missing))

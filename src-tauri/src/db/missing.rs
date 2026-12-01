@@ -83,3 +83,41 @@ pub fn clean_up(conn: &mut Connection, library_id: i64, file_ids: &[i64]) -> Res
     tx.commit()?;
     Ok(copies)
 }
+
+/// Follows a rename: the file's record moves to its new path, keeping its favorites, read
+/// status, annotations and history.
+pub fn rename_path(conn: &Connection, file_id: i64, new_path: &str) -> Result<()> {
+    let taken: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM files WHERE path = ?1 AND id != ?2)",
+        params![new_path, file_id],
+        |r| r.get(0),
+    )?;
+    if taken {
+        return Err(crate::error::Error::msg(
+            "Billy still remembers a missing file with that name. Clean up missing files first, or choose another name.",
+        ));
+    }
+    conn.execute("UPDATE files SET path = ?2 WHERE id = ?1", params![file_id, new_path])?;
+    Ok(())
+}
+
+/// Forgets a file that was deleted, in every library: its entries, favorites, read status,
+/// history and annotations. Returns the annotated copies to delete from Billy's data folder,
+/// and the file's fingerprint, whose cover may go too.
+pub fn forget_file(conn: &mut Connection, file_id: i64) -> Result<(Vec<PathBuf>, Option<String>)> {
+    let tx = crate::db::write_tx(conn)?;
+    let copies = {
+        let mut stmt = tx.prepare("SELECT copy_path FROM annotations WHERE file_id = ?1")?;
+        stmt.query_map([file_id], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+            .into_iter()
+            .map(PathBuf::from)
+            .collect()
+    };
+    let fingerprint: Option<String> =
+        tx.query_row("SELECT fingerprint FROM files WHERE id = ?1", [file_id], |r| r.get(0)).ok();
+    // Cascades to entries, favorites, read status, history and annotations.
+    tx.execute("DELETE FROM files WHERE id = ?1", [file_id])?;
+    tx.commit()?;
+    Ok((copies, fingerprint))
+}

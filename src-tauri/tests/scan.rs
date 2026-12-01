@@ -697,3 +697,70 @@ fn global_history_lists_each_file_once_from_the_preferred_library() {
     // One library: only its documents.
     assert_eq!(entries(Some(first.id), None), [("b.PDF".into(), first.id)]);
 }
+
+#[test]
+fn new_pdf_names_are_checked() {
+    use billy_lib::fs_guard::clean_pdf_name;
+    assert_eq!(clean_pdf_name("  Notes  ").unwrap(), "Notes.pdf");
+    assert_eq!(clean_pdf_name("Notes.PDF").unwrap(), "Notes.PDF");
+    assert_eq!(clean_pdf_name("Vol. 2").unwrap(), "Vol. 2.pdf");
+    assert_eq!(clean_pdf_name("Notes...").unwrap(), "Notes.pdf");
+    for bad in ["", "   ", ".pdf", "a/b", "a:b", "what?", "con", "NUL.pdf", "com1.txt"] {
+        assert!(clean_pdf_name(bad).is_err(), "{bad:?} should be refused");
+    }
+    assert!(clean_pdf_name(&"x".repeat(300)).is_err());
+}
+
+#[test]
+fn renaming_never_replaces_another_file() {
+    use billy_lib::fs_guard::rename_file;
+    let dir = TempDir::new().unwrap();
+    let a = dir.path().join("a.pdf");
+    let b = dir.path().join("b.pdf");
+    write_pdf(&a, "a", 100);
+    write_pdf(&b, "b", 100);
+    let before_b = fs::read(&b).unwrap();
+    assert!(rename_file(&a, "b.pdf").is_err());
+    assert_eq!(fs::read(&b).unwrap(), before_b);
+    assert!(a.exists());
+    // A change of case only is fine.
+    let renamed = rename_file(&a, "A.pdf").unwrap();
+    assert_eq!(renamed.file_name().unwrap(), "A.pdf");
+    let renamed = rename_file(&renamed, "c.pdf").unwrap();
+    assert!(renamed.exists() && !dir.path().join("A.pdf").exists());
+    assert!(rename_file(&dir.path().join("gone.pdf"), "d.pdf").is_err());
+}
+
+#[test]
+fn a_renamed_file_keeps_its_record_and_a_deleted_one_is_forgotten() {
+    use billy_lib::db::missing;
+    let mut s = setup();
+    let library = libraries::create_library(&s.conn, "Books").unwrap();
+    let root = add_and_scan(&mut s.conn, library.id, &s.books);
+    let a = file_id(&s.conn, &s.books.join("a.pdf"));
+    marks::set_read(&mut s.conn, library.id, &[a], true).unwrap();
+    marks::set_favorite(&mut s.conn, library.id, &[a], true).unwrap();
+
+    // Rename on disk and in Billy: the next sync finds the same record at the new path.
+    let new_path = billy_lib::fs_guard::rename_file(&s.books.join("a.pdf"), "Renamed.pdf").unwrap();
+    missing::rename_path(&s.conn, a, &new_path.to_string_lossy()).unwrap();
+    let report = scan_root(&mut s.conn, root, &mut |_| {}).unwrap();
+    assert_eq!((report.new_files, report.missing), (0, 0));
+    assert_eq!(file_id(&s.conn, &new_path), a);
+    assert_eq!(count(&s.conn, &format!("SELECT COUNT(*) FROM read_state WHERE file_id = {a} AND read = 1")), 1);
+    assert_eq!(count(&s.conn, &format!("SELECT COUNT(*) FROM favorites WHERE file_id = {a}")), 1);
+
+    // A name another record still has is refused.
+    let b = file_id(&s.conn, &s.books.join("Sub").join("b.PDF"));
+    assert!(missing::rename_path(&s.conn, a, &s.books.join("Sub").join("b.PDF").to_string_lossy()).is_err());
+
+    // Deleting forgets the file in every library.
+    let other = libraries::create_library(&s.conn, "Other").unwrap();
+    add_and_scan(&mut s.conn, other.id, &s.books);
+    let (_, fingerprint) = missing::forget_file(&mut s.conn, a).unwrap();
+    assert!(fingerprint.is_some());
+    assert_eq!(count(&s.conn, &format!("SELECT COUNT(*) FROM files WHERE id = {a}")), 0);
+    assert_eq!(count(&s.conn, &format!("SELECT COUNT(*) FROM entries WHERE file_id = {a}")), 0);
+    assert_eq!(count(&s.conn, &format!("SELECT COUNT(*) FROM favorites WHERE file_id = {a}")), 0);
+    assert_eq!(count(&s.conn, &format!("SELECT COUNT(*) FROM entries WHERE file_id = {b}")), 2);
+}

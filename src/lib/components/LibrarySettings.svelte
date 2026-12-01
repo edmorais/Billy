@@ -242,7 +242,7 @@
             </div>
           </div>
           {#if roots.length === 0}
-            <p class="muted">No folders yet. Billy reads the PDFs in the folders you add, and never changes them.</p>
+            <p class="muted">No folders yet. Billy reads the PDFs in the folders you add, and changes a file only when you ask.</p>
           {:else}
             <ul>
               {#each roots as root (root.id)}

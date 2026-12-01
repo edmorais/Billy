@@ -118,6 +118,8 @@ pub fn run() {
             commands::list_ignored,
             commands::repair_covers,
             commands::list_history,
+            commands::rename_document,
+            commands::delete_document,
             commands::clear_history,
             commands::rebuild_covers,
             commands::ignore_folder,

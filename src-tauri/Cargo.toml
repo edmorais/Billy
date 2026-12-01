@@ -37,6 +37,8 @@ notify = "9.0.0"
 tauri-plugin-updater = "2.14.1"
 tauri-plugin-window-state = "2"
 tauri-plugin-process = "2.4.0"
+# Moves deleted documents to the Recycle Bin, rather than deleting them for good.
+trash = "5"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

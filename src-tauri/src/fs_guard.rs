@@ -4,8 +4,10 @@
 //! to library folders goes through this module, and nothing here can write, create, rename or
 //! delete. Other modules must not call `std::fs` on library paths directly.
 //!
-//! The one exception is [`write_original`], used only by "Save to original file" in the reader
-//! after the user confirms it.
+//! The exceptions all act on one file, only when the user asks for it and confirms:
+//! [`write_original`] ("Save to original file" in the reader), [`rename_file`] (a document's
+//! Rename…) and [`move_to_recycle_bin`] (a document's Delete…, which can be undone from the
+//! Recycle Bin).
 
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
@@ -110,6 +112,69 @@ pub fn write_original(path: &Path, write: impl FnOnce(&mut io::BufWriter<File>) 
         let _ = std::fs::remove_file(&tmp);
     }
     result
+}
+
+/// Characters Windows does not allow in file names.
+const FORBIDDEN: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+/// Names Windows keeps for devices, whatever the extension.
+const RESERVED: &[&str] = &[
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// A new name for a PDF, checked and with its `.pdf` extension (added when it was left out).
+pub fn clean_pdf_name(name: &str) -> Result<String, String> {
+    let name = name.trim().trim_end_matches(['.', ' ']);
+    if name.is_empty() {
+        return Err("The name can't be empty.".into());
+    }
+    // The scanner skips names like these (hidden files and Office lock files), so a document
+    // renamed so would leave its library.
+    if name.starts_with('.') || name.starts_with("~$") {
+        return Err("A file name can't start with “.” or “~$”.".into());
+    }
+    if let Some(c) = name.chars().find(|c| FORBIDDEN.contains(c) || c.is_control()) {
+        let shown = if c.is_control() { "control characters".to_string() } else { format!("“{c}”") };
+        return Err(format!("A file name can't contain {shown}."));
+    }
+    let name = if is_pdf(Path::new(name)) { name.to_string() } else { format!("{name}.pdf") };
+    let stem = name[..name.len() - 4].trim_end_matches(['.', ' ']);
+    if stem.is_empty() {
+        return Err("The name can't be empty.".into());
+    }
+    let base = stem.split('.').next().unwrap_or(stem).to_ascii_uppercase();
+    if RESERVED.contains(&base.as_str()) {
+        return Err(format!("Windows keeps the name “{stem}” for itself."));
+    }
+    if name.chars().count() > 240 {
+        return Err("That name is too long.".into());
+    }
+    Ok(name)
+}
+
+/// Renames a file within its folder, when the user asks for it. `new_name` must come from
+/// [`clean_pdf_name`]. Never replaces another file. Returns the new path.
+pub fn rename_file(path: &Path, new_name: &str) -> io::Result<PathBuf> {
+    if !path.is_file() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "the file is gone"));
+    }
+    let target = path.with_file_name(new_name);
+    // Changing only the case of the name is fine; any other existing file is not replaced.
+    let same_file = target.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
+    if target.exists() && !same_file {
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, "a file with that name is already in the folder"));
+    }
+    std::fs::rename(path, &target)?;
+    Ok(target)
+}
+
+/// Moves a file to the Recycle Bin, when the user asks for it and confirms. It can be put back
+/// from there.
+pub fn move_to_recycle_bin(path: &Path) -> io::Result<()> {
+    if !path.is_file() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "the file is gone"));
+    }
+    trash::delete(path).map_err(|e| io::Error::other(e.to_string()))
 }
 
 pub fn is_pdf(path: &Path) -> bool {

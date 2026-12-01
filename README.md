@@ -8,7 +8,7 @@
 
 Billy shows the PDFs in your folders as a library you can browse, with real covers, and lets you read and annotate them. It is named after the bookshelves.
 
-Billy only reads your folders. It never moves, renames or changes your files, and it never writes its own data into your folders. The one exception is "Save to original file" in the reader, which always asks first.
+Billy only reads your folders, and it never writes its own data into them. It changes a file only when you ask: renaming a document or moving it to the Recycle Bin (from its right-click menu), or "Save to original file" in the reader. Each of these asks first.
 
 ## What Billy does
 
@@ -20,7 +20,7 @@ Billy only reads your folders. It never moves, renames or changes your files, an
 - **Reading.** Billy's reader is the one in Firefox (Mozilla's PDF.js). It reopens each book at the page where you stopped.
 - **Annotating.** Highlight, add notes, draw and sign. Billy keeps your annotations in its own folder, so your PDF stays as it was. You can also export an annotated copy, or save the annotations into the original file.
 - **Staying in sync.** Billy notices new, moved, renamed and deleted files. Turn on Auto-sync for a folder to keep it up to date while Billy runs, or sync by hand. To leave a subfolder out, right-click it and choose **Ignore this folder**; Library settings lists the ignored folders, to bring them back.
-- **Right-click.** Open any document in your usual PDF app, or show it in File Explorer.
+- **Right-click.** Open any document in your usual PDF app, show it in File Explorer, rename it, or move it to the Recycle Bin.
 - **Themes.** Light, dark, or follow Windows. Six color themes and several fonts, including any font on your computer.
 
 ## Installing

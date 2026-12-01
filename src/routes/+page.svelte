@@ -21,6 +21,7 @@
   import { initReaderPrefs } from "$lib/readerPrefs.svelte";
   import { history as historyPrefs, historyChanged, initHistory, setHistory, SIDEBAR_COUNT } from "$lib/history.svelte";
   import HistoryBar from "$lib/components/HistoryBar.svelte";
+  import RenameDialog from "$lib/components/RenameDialog.svelte";
   import { applyTheme, readThemeSettings } from "$lib/theme.svelte";
   import { initUpdates, installUpdate, updates } from "$lib/updates.svelte";
   import { display, initDisplay, setSidebarWidth, SIDEBAR_DEFAULT } from "$lib/display.svelte";
@@ -607,9 +608,44 @@
             ] as MenuEntry[])
           : []),
         "separator",
+        { label: "Rename…", icon: "pen", disabled: unavailable, action: () => (renaming = doc) },
+        { label: "Move to Recycle Bin…", icon: "trash", disabled: unavailable, action: () => deleteDoc(doc) },
+        "separator",
         { label: "Copy path", icon: "copy", action: () => copyText(doc.path) },
       ],
     };
+  }
+
+  /** The document being renamed, in the Rename dialog. */
+  let renaming = $state<Doc | null>(null);
+
+  function afterFileChange() {
+    docsVersion++;
+    shelfVersion++;
+    loadLibraries();
+  }
+
+  /** Moves the file to the Recycle Bin, after asking. Billy then forgets it everywhere. */
+  async function deleteDoc(doc: Doc) {
+    const marks = [doc.favorite && "it is a favorite", doc.read && "it is marked as read", doc.annotated && "Billy has saved annotations for it"].filter(Boolean);
+    const lost = marks.length
+      ? `\n\nBilly also forgets it in every library: ${marks.join(", ")}. Restoring the file brings it back without these.`
+      : "\n\nBilly also forgets it in every library.";
+    const confirmed = await ask(`Move "${doc.name}" to the Recycle Bin?\n\n${doc.path}\n\nYou can restore it from the Recycle Bin.${lost}`, {
+      title: "Move to Recycle Bin",
+      kind: "warning",
+      okLabel: "Move to Recycle Bin",
+      cancelLabel: "Cancel",
+    });
+    if (!confirmed) return;
+    try {
+      await api.deleteDocument(doc.fileId);
+      if (selected === `d${doc.fileId}`) selected = null;
+      flash(`Moved "${doc.name}" to the Recycle Bin.`);
+      afterFileChange();
+    } catch (err) {
+      showError(err);
+    }
   }
 
   /** Menu for a library in the sidebar, and for its "All of …" item. */
@@ -894,7 +930,7 @@
       <div class="welcome">
         <img src="/billy-mark.svg" alt="" width="76" height="96" draggable="false" />
         <h1>Welcome to Billy</h1>
-        <p class="muted">A library collects one or more folders of PDFs. Billy reads them and never changes them.</p>
+        <p class="muted">A library collects one or more folders of PDFs. Billy reads them, and changes a file only when you ask.</p>
         <form
           onsubmit={async (e) => {
             e.preventDefault();
@@ -985,6 +1021,18 @@
     onToggleRead={(doc) => setRead(doc, !doc.read)}
     onToggleFavorite={(doc) => setFavorite(doc, !doc.favorite)}
     onError={showError}
+  />
+{/if}
+
+{#if renaming}
+  {@const doc = renaming}
+  <RenameDialog
+    {doc}
+    onClose={() => (renaming = null)}
+    onRenamed={(path) => {
+      flash(`Renamed to "${path.split("\\").pop()}".`);
+      afterFileChange();
+    }}
   />
 {/if}
 
