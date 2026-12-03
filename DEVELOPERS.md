@@ -107,11 +107,11 @@ Every release needs notes in `CHANGELOG.md`: a `## <version> (date)` heading, a 
 2. Commit, then tag the commit with the same version and push the tag:
 
 ```powershell
-git tag v1.3.2
+git tag v1.4.0
 ```
 
 ```powershell
-git push origin v1.3.2
+git push origin v1.4.0
 ```
 
 The Release workflow (`.github/workflows/release.yml`) checks that the tag matches the version, runs the tests, builds and signs Billy, and publishes a GitHub Release with the installer and `latest.json`.

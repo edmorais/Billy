@@ -478,6 +478,35 @@
     reading = doc;
   }
 
+  /**
+   * The PDFs in the open document's folder (not its subfolders), in the library view's sort
+   * order, for the reader's Previous and Next.
+   */
+  let readingFolder = $state<Doc[]>([]);
+  let readingFolderKey = $derived(reading ? `${reading.libraryId}:${reading.folderId}` : null);
+  let readingFolderRequest = 0;
+  $effect(() => {
+    const key = readingFolderKey;
+    const { sort, desc } = settings;
+    const request = ++readingFolderRequest;
+    if (!key) {
+      readingFolder = [];
+      return;
+    }
+    const [lib, folder] = key.split(":").map(Number);
+    api.listDocuments(lib, folder, false).then((list) => {
+      if (request === readingFolderRequest) readingFolder = sortDocs(list.filter((d) => !d.missing && !d.offline), sort, desc);
+    }, showError);
+  });
+  let readingIndex = $derived(reading ? readingFolder.findIndex((d) => d.fileId === reading!.fileId) : -1);
+  let readingPrev = $derived(readingIndex > 0 ? readingFolder[readingIndex - 1] : null);
+  let readingNext = $derived(readingIndex >= 0 && readingIndex < readingFolder.length - 1 ? readingFolder[readingIndex + 1] : null);
+
+  /** Opens another document in the reader; the library's own copy, when it shows one. */
+  function readNext(doc: Doc) {
+    reading = docs.find((d) => d.fileId === doc.fileId) ?? doc;
+  }
+
   function openWithDefaultApp(doc: Doc) {
     api.openWithDefaultApp(doc.fileId).catch(showError);
   }
@@ -1008,8 +1037,12 @@
 {/if}
 
 {#if reading}
+  {#key reading.fileId}
   <Reader
     doc={reading}
+    prev={readingPrev}
+    next={readingNext}
+    onGo={readNext}
     onClose={() => {
       const fileId = reading?.fileId;
       reading = null;
@@ -1024,6 +1057,7 @@
     onToggleFavorite={(doc) => setFavorite(doc, !doc.favorite)}
     onError={showError}
   />
+  {/key}
 {/if}
 
 {#if renaming}

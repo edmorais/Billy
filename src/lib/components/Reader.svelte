@@ -17,7 +17,12 @@
 
   interface Props {
     doc: Doc;
+    /** The documents before and after this one in its folder, if any. */
+    prev: Doc | null;
+    next: Doc | null;
     onClose: () => void;
+    /** Opens another document in place of this one. */
+    onGo: (doc: Doc) => void;
     /** Called after something that the library view shows has changed. */
     onChanged: () => void;
     onToggleRead: (doc: Doc) => void;
@@ -25,7 +30,7 @@
     onError: (message: string) => void;
   }
 
-  let { doc, onClose, onChanged, onToggleRead, onToggleFavorite, onError: reportError }: Props = $props();
+  let { doc, prev, next, onClose, onGo, onChanged, onToggleRead, onToggleFavorite, onError: reportError }: Props = $props();
 
   // Messages show in the reader's own bar; the library's status bar is hidden underneath.
   let message = $state<{ text: string; error: boolean } | null>(null);
@@ -76,7 +81,25 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       close();
+    } else if (
+      event.ctrlKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+      !presenting &&
+      !typing(event.target)
+    ) {
+      // In a text field, Ctrl+Left and Ctrl+Right move by words, as usual.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const to = event.key === "ArrowLeft" ? prev : next;
+      if (to) go(to);
     }
+  }
+
+  function typing(target: EventTarget | null) {
+    const el = target as HTMLElement | null;
+    return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
   }
 
   /** Asks one of the in-reader questions and waits for the answer. */
@@ -108,11 +131,17 @@
     opened = { bytes, startPage, startPlace, key: (opened?.key ?? 0) + 1 };
   }
 
+  /** A page change not yet stored: it is stored after a short rest, or on leaving. */
+  let pendingPage: (() => void) | null = null;
   function onPage(pageNumber: number) {
     currentPage = pageNumber;
     clearTimeout(pageTimer);
     const fileId = doc.fileId;
-    pageTimer = setTimeout(() => api.setLastPage(fileId, pageNumber).catch(() => {}), 500);
+    pendingPage = () => {
+      pendingPage = null;
+      api.setLastPage(fileId, pageNumber).catch(() => {});
+    };
+    pageTimer = setTimeout(() => pendingPage?.(), 500);
   }
 
   /** Presenting fills the screen: the window goes full screen, and Billy's bars step aside. */
@@ -239,13 +268,23 @@
     }
   }
 
+  /** Asks about unsaved annotations, if any; false when the reader should stay. */
+  async function readyToLeave(): Promise<boolean> {
+    if (!dirty) return true;
+    const answer = await askChoice("unsaved");
+    if (answer === "cancel") return false;
+    if (answer === "save" && !(await save())) return false;
+    return true;
+  }
+
   export async function close() {
-    if (dirty) {
-      const answer = await askChoice("unsaved");
-      if (answer === "cancel") return;
-      if (answer === "save" && !(await save())) return;
-    }
-    onClose();
+    if (await readyToLeave()) onClose();
+  }
+
+  /** Opens the previous or next document in the folder. */
+  async function go(to: Doc) {
+    if (busy || !(await readyToLeave())) return;
+    onGo(to);
   }
 
   function openSaveMenu(event: MouseEvent) {
@@ -294,6 +333,7 @@
   onDestroy(() => {
     window.removeEventListener("keydown", onParentKeydown, true);
     clearTimeout(pageTimer);
+    pendingPage?.();
     clearTimeout(messageTimer);
     if (presenting) getCurrentWindow().setFullscreen(false).catch(() => {});
   });
@@ -305,6 +345,26 @@
     <button class="icon-btn" title="Back to the library (Alt+Left)" aria-label="Back to the library" onclick={close}>
       <Icon name="arrow-left" />
     </button>
+    <div class="nav">
+      <button
+        class="icon-btn"
+        title={prev ? `Previous in this folder: ${displayName(prev)} (Ctrl+Left)` : "No previous file in this folder"}
+        aria-label="Previous file in this folder"
+        disabled={!prev}
+        onclick={() => prev && go(prev)}
+      >
+        <Icon name="chevron-left" />
+      </button>
+      <button
+        class="icon-btn"
+        title={next ? `Next in this folder: ${displayName(next)} (Ctrl+Right)` : "No next file in this folder"}
+        aria-label="Next file in this folder"
+        disabled={!next}
+        onclick={() => next && go(next)}
+      >
+        <Icon name="chevron-right" />
+      </button>
+    </div>
     <div class="title" title={info?.path ?? doc.path}>
       <span class="name">{doc.title?.trim() || displayName(doc)}</span>
       {#if source === "annotated"}
@@ -417,6 +477,15 @@
     padding: 0 10px;
     border-bottom: 1px solid var(--line);
     background: var(--panel);
+  }
+
+  .nav {
+    display: flex;
+    margin-right: 4px;
+  }
+
+  .nav .icon-btn:disabled {
+    opacity: 0.35;
   }
 
   .title {

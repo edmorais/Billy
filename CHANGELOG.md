@@ -2,6 +2,16 @@
 
 Each release starts with a one-line summary. Billy's update banner shows that line, and the release page on GitHub shows the whole section.
 
+## 1.4.0 (3 December 2026)
+
+In the reader, you can go to the previous or next PDF in the same folder.
+
+- Use the ‹ › buttons next to Back, or press Ctrl+Left and Ctrl+Right. Hover over a button to see which file it opens.
+- The files come in the order the library view is sorted. Subfolders, missing files and files on disconnected drives are skipped.
+- If you have unsaved annotations, Billy asks first, as when you go back to the library.
+- In the page number box and the find bar, Ctrl+Left and Ctrl+Right still move by words.
+- Billy now remembers the page you were on even when you leave a document right after turning the page.
+
 ## 1.3.2 (3 December 2026)
 
 You can pick the highlight and drawing colors before you highlight or draw, and presenting shows a red laser pointer.

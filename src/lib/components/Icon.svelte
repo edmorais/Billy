@@ -2,6 +2,7 @@
   // 16×16 line icons drawn with currentColor.
   const paths = {
     "chevron-right": "M6 4l4 4-4 4",
+    "chevron-left": "M10 4l-4 4 4 4",
     "chevron-down": "M4 6l4 4 4-4",
     "chevron-up": "M4 10l4-4 4 4",
     "arrow-up": "M8 13V3M4 7l4-4 4 4",
