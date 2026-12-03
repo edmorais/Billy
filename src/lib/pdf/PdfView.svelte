@@ -24,6 +24,7 @@
   import AnnotationList, { type PdfAnnotation } from "./AnnotationList.svelte";
   import ToolOptions, { type OptionsTool } from "./ToolOptions.svelte";
   import { printPdf } from "./print";
+  import { LASER_CURSOR } from "$lib/laser";
   import { highlightColors, readerPrefs, setReaderPrefs, setToolOption, type ToolOptions as Tools } from "$lib/readerPrefs.svelte";
 
   let {
@@ -421,13 +422,18 @@
     });
     bus.on("editingstateschanged", ({ details }: { details: { hasSelectedEditor?: boolean } }) => {
       if (details.hasSelectedEditor !== undefined) {
+        const was = hasSelection;
         hasSelection = details.hasSelectedEditor;
         if (!hasSelection) {
           reported = {};
           reportedTool = null;
+          // Options picked while an annotation was selected went only to it in PDF.js; the
+          // next annotations take them now.
+          if (was && editorMode > 0) applyToolDefaults();
         }
       }
     });
+    bus.on("annotationeditoruimanager", ({ uiManager }: { uiManager: EditorManager }) => (editorManager = uiManager));
     bus.on("annotationeditorparamschanged", ({ details }: { details: [number, unknown][] }) => onParamsReported(details));
     bus.on("updatefindmatchescount", ({ matchesCount }: { matchesCount: { current: number; total: number } }) => {
       matches = matchesCount;
@@ -474,7 +480,7 @@
     }
   });
 
-  // While presenting, the pointer hides when it rests.
+  // While presenting with a tool on, the pointer hides when it rests.
   let pointerIdle = $state(false);
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   function wakePointer() {
@@ -660,11 +666,29 @@
     reported = next;
   }
 
+  /** PDF.js's editor manager, for ending a drawing before its options change. */
+  interface EditorManager {
+    readonly hasSelection: boolean;
+    endCurrentEditing(): void;
+    unselectAll(): void;
+  }
+  let editorManager: EditorManager | null = null;
+
   function changeOption<K extends keyof Tools>(key: K, value: Tools[K]) {
+    // PDF.js keeps a drawing open while the Draw tool is on, and recolors all of it with a new
+    // color; ending it first keeps the strokes made so far as they are. PDF.js selects the
+    // ended drawing, which would take the color instead, so it is unselected.
+    if (!hasSelection && editorManager) {
+      editorManager.endCurrentEditing();
+      if (editorManager.hasSelection) editorManager.unselectAll();
+    }
     sendParam(key, value);
-    // With an annotation selected, only it changes; otherwise the option is the new default.
+    // A selected annotation takes the option too; the next ones always do.
     if (hasSelection) reported = { ...reported, [key]: value };
-    else setToolOption(key, value);
+    setToolOption(key, value);
+    // As in Expedite, a highlight or drawing color is picked once: the selected annotation
+    // (often the one just made) is let go, so the next pick is only for the next ones.
+    if (hasSelection && (key === "highlightColor" || key === "inkColor")) editorManager?.unselectAll();
   }
 
   /** The tool whose options show: the selected annotation's, or the tool in use. */
@@ -753,7 +777,15 @@
 
 <svelte:window {onkeydown} onclick={() => (menu = null)} />
 
-<div class="reader" class:presenting class:idle={presenting && pointerIdle}>
+<!-- Presenting, the pointer is a laser dot, which stays while it rests; with a tool on, it is the
+     tool's pointer, which hides when it rests. -->
+<div
+  class="reader"
+  class:presenting
+  class:laser={presenting && editorMode <= 0}
+  class:idle={presenting && editorMode > 0 && pointerIdle}
+  style:--laser-cursor={LASER_CURSOR}
+>
   <div class="toolbar" role="toolbar" aria-label="Reader">
     <div class="group">
       <button class="icon-btn" class:on={sidebarOpen} aria-pressed={sidebarOpen} aria-label="Sidebar" title="Pages and outline" onclick={() => (sidebarOpen = !sidebarOpen)}>
@@ -1290,6 +1322,11 @@
 
   .presenting.idle .container {
     cursor: none;
+  }
+
+  .laser .container,
+  .laser .container :global(*) {
+    cursor: var(--laser-cursor) !important;
   }
 
   /* PDF.js's pages: a little room around them, and its page shadow in the theme's line color. */

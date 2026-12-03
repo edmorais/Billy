@@ -2,6 +2,15 @@
 
 Each release starts with a one-line summary. Billy's update banner shows that line, and the release page on GitHub shows the whole section.
 
+## 1.3.2 (3 December 2026)
+
+You can pick the highlight and drawing colors before you highlight or draw, and presenting shows a red laser pointer.
+
+- A new color no longer repaints the strokes you have already drawn. It applies to the next ones.
+- A color picked just after a highlight changes that highlight and the next ones, as in Expedite. Picking again changes only the next ones.
+- Thickness, opacity and text size are also kept for the next annotations.
+- While presenting with the Select tool, the pointer is a red laser dot that stays when the mouse rests.
+
 ## 1.3.1 (1 December 2026)
 
 The reader no longer shows the Image tool, which did nothing.
