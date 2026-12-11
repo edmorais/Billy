@@ -83,13 +83,14 @@
       close();
     } else if (
       event.ctrlKey &&
+      event.shiftKey &&
       !event.altKey &&
-      !event.shiftKey &&
       (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
       !presenting &&
       !typing(event.target)
     ) {
-      // In a text field, Ctrl+Left and Ctrl+Right move by words, as usual.
+      // In a text field, Ctrl+Shift+Left and Right select by words, as usual. (Ctrl+Left and
+      // Right are PDF.js's, for moving the selected annotation.)
       event.preventDefault();
       event.stopImmediatePropagation();
       const to = event.key === "ArrowLeft" ? prev : next;
@@ -101,7 +102,6 @@
     const el = target as HTMLElement | null;
     return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
   }
-
   /** Asks one of the in-reader questions and waits for the answer. */
   function askChoice(kind: "changed" | "unsaved"): Promise<string> {
     choice = kind;
@@ -348,7 +348,7 @@
     <div class="nav">
       <button
         class="icon-btn"
-        title={prev ? `Previous in this folder: ${displayName(prev)} (Ctrl+Left)` : "No previous file in this folder"}
+        title={prev ? `Previous in this folder: ${displayName(prev)} (Ctrl+Shift+Left)` : "No previous file in this folder"}
         aria-label="Previous file in this folder"
         disabled={!prev}
         onclick={() => prev && go(prev)}
@@ -357,7 +357,7 @@
       </button>
       <button
         class="icon-btn"
-        title={next ? `Next in this folder: ${displayName(next)} (Ctrl+Right)` : "No next file in this folder"}
+        title={next ? `Next in this folder: ${displayName(next)} (Ctrl+Shift+Right)` : "No next file in this folder"}
         aria-label="Next file in this folder"
         disabled={!next}
         onclick={() => next && go(next)}

@@ -17,7 +17,7 @@ Billy only reads your folders, and it never writes its own data into them. It ch
 - **Browsing.** Small, medium and large grids, a details table and a compact list. Sort by name, title, author, page count, file size, date modified or date added. Search file names. Include the documents in subfolders, grouped by folder if you like.
 - **Favorites.** Pin documents as favorites in each library. Each folder shows its favorites on a shelf at the top, optionally with those in its subfolders.
 - **Read or unread.** Mark documents as read, and show only unread ones.
-- **Reading.** Billy's reader is built on the one in Firefox (Mozilla's PDF.js), with page thumbnails, the outline, find, rotate and print. It reopens each book at the page where you stopped. Go to the previous or next PDF in the same folder with the ‹ › buttons, or Ctrl+Left and Ctrl+Right.
+- **Reading.** Billy's reader is built on the one in Firefox (Mozilla's PDF.js), with page thumbnails, the outline, find, rotate and print. It reopens each book at the page where you stopped. Go to the previous or next PDF in the same folder with the ‹ › buttons, or Ctrl+Shift+Left and Ctrl+Shift+Right.
 - **Presenting.** Press Ctrl+L to show the pages full screen. The pointer becomes a red laser dot.
 - **Annotating.** Highlight, add text and draw, in the colors you pick. The Notes panel lists your annotations. Billy keeps them in its own folder, so your PDF stays as it was. You can also export an annotated copy, or save the annotations into the original file.
 - **History.** The sidebar shows the last documents you opened, and the History view shows more. You can turn it off or clear it in **Settings**.
