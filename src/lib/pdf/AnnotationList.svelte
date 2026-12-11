@@ -6,6 +6,8 @@
     /** [x1, y1, x2, y2] in PDF units. */
     rect: number[];
     text: string;
+    /** A comment on the annotation, when it is not the text itself. */
+    comment: string;
     author: string;
   }
 </script>
@@ -53,6 +55,7 @@
             <span class="muted page">Page {a.page}</span>
           </span>
           {#if a.text}<span class="text">{a.text}</span>{/if}
+          {#if a.comment}<span class="comment">{a.comment}</span>{/if}
           {#if a.author}<span class="muted author">{a.author}</span>{/if}
         </button>
       </li>
@@ -61,6 +64,14 @@
 {/if}
 
 <style>
+  .comment {
+    padding-left: 8px;
+    border-left: 2px solid var(--accent);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+  }
+
   ul {
     margin: 0;
     padding: 4px 0;

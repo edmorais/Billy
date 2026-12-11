@@ -2,6 +2,25 @@
 
 Each release starts with a one-line summary. Billy's update banner shows that line, and the release page on GitHub shows the whole section.
 
+## 1.5.0 (11 December 2026)
+
+You can comment on your highlights in PDFs, right from the highlight.
+
+**New**
+
+- **Comments on highlights.** Click a highlight and its pop-up has an **Add comment** button. Write your comment and press Ctrl+Enter, or **Add**. A small marker by the highlight shows that it has a comment: click it to read the comment, edit it or delete it. Click anywhere else to close it.
+- **Comments are saved in the PDF.** When you save, comments go into the file as the highlight's note, so other PDF readers show them too. Comments that are already in a PDF show the same way.
+- **Comments in the Notes panel.** The Notes panel shows each comment under its highlight, also before you save.
+
+**Changed**
+
+- Go to the previous or next PDF in the folder with **Ctrl+Shift+Left** and **Ctrl+Shift+Right**. Ctrl+Left and Ctrl+Right again move a selected annotation, as PDF.js intends.
+
+**Fixed**
+
+- The **Highlight** and **Comment** buttons that appear over selected text now work with the Select tool on. Before, they cleared the selection and did nothing.
+- The pop-up on a selected highlight now shows its icons. The Remove highlight button looked empty before.
+
 ## 1.4.0 (3 December 2026)
 
 In the reader, you can go to the previous or next PDF in the same folder.

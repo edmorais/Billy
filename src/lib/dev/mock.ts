@@ -155,7 +155,7 @@ export function installMock() {
       const a = args as Record<string, any>;
       switch (cmd) {
         case "app_version":
-          return "1.4.0 (mock)";
+          return "1.5.0 (mock)";
         case "plugin:webview|set_webview_zoom":
           // The real app zooms the whole window; in a browser, CSS zoom stands in.
           document.documentElement.style.setProperty("zoom", String(a.value ?? a.scaleFactor ?? 1));
@@ -163,7 +163,7 @@ export function installMock() {
         case "plugin:updater|check":
           // With ?update, pretend a newer version exists.
           return new URLSearchParams(location.search).has("update")
-            ? { rid: 1, currentVersion: "1.3.2", version: "1.4.0", date: null, body: "The reader no longer shows the Image tool, which did nothing.\n\n- Images that are already in a PDF still show.\n\n---\n\nDownload `Billy_…_x64-setup.exe` below and run it.", rawJson: {} }
+            ? { rid: 1, currentVersion: "1.4.0", version: "1.5.0", date: null, body: "The reader no longer shows the Image tool, which did nothing.\n\n- Images that are already in a PDF still show.\n\n---\n\nDownload `Billy_…_x64-setup.exe` below and run it.", rawJson: {} }
             : null;
         case "get_settings":
           return { ...appSettings };
