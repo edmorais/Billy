@@ -73,6 +73,10 @@ export const defaultTools: ToolOptions = {
   inkOpacity: 1,
 };
 
+/** How wide the reader's side panels can be, in pixels. */
+export const SIDEBAR_WIDTH = { min: 160, default: 200, max: 480 };
+export const NOTES_WIDTH = { min: 200, default: 260, max: 560 };
+
 export const readerPrefs = $state<{
   zoom: ReaderZoom;
   scroll: ReaderScroll;
@@ -81,6 +85,9 @@ export const readerPrefs = $state<{
   sidebar: boolean;
   section: "pages" | "outline";
   notes: boolean;
+  /** The side panels' widths, as you last dragged them. */
+  sidebarWidth: number;
+  notesWidth: number;
   tools: ToolOptions;
 }>({
   zoom: "page-fit",
@@ -89,6 +96,8 @@ export const readerPrefs = $state<{
   sidebar: false,
   section: "pages",
   notes: false,
+  sidebarWidth: SIDEBAR_WIDTH.default,
+  notesWidth: NOTES_WIDTH.default,
   tools: { ...defaultTools },
 });
 
@@ -116,6 +125,8 @@ export function initReaderPrefs(saved: Record<string, unknown> | undefined) {
   if (typeof s.sidebar === "boolean") readerPrefs.sidebar = s.sidebar;
   if (s.section === "pages" || s.section === "outline") readerPrefs.section = s.section;
   if (typeof s.notes === "boolean") readerPrefs.notes = s.notes;
+  if (inRange(s.sidebarWidth, SIDEBAR_WIDTH.min, SIDEBAR_WIDTH.max)) readerPrefs.sidebarWidth = s.sidebarWidth;
+  if (inRange(s.notesWidth, NOTES_WIDTH.min, NOTES_WIDTH.max)) readerPrefs.notesWidth = s.notesWidth;
   const t = (s.tools ?? {}) as Record<string, unknown>;
   const tools = { ...defaultTools };
   if (isColor(t.highlightColor)) tools.highlightColor = t.highlightColor;

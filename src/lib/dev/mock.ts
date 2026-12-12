@@ -86,11 +86,29 @@ function build() {
   return { folders, docs };
 }
 
-/** A small valid PDF with three pages of text, for trying the reader. */
+/** The sample's outline: titles, the page each goes to, and entries inside them. */
+type SampleEntry = [title: string, page: number, children?: SampleEntry[]];
+const sampleOutline: SampleEntry[] = [
+  ["Introduction", 1],
+  ["Part One", 2, [
+    ["Chapter 1", 2],
+    ["Chapter 2", 4, [
+      ["2.1 First section", 4],
+      ["2.2 Second section", 5],
+    ]],
+  ]],
+  ["Part Two", 6, [
+    ["Chapter 3", 6],
+    ["Chapter 4", 8],
+  ]],
+];
+
+/** A small valid PDF with eight pages of text and an outline, for trying the reader. */
 function makeSamplePdf(): Uint8Array {
-  const pages = 3;
+  const pages = 8;
+  const outlineRoot = 4 + pages * 2;
   const objects: string[] = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Catalog /Pages 2 0 R /Outlines ${outlineRoot} 0 R >>`,
     `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ];
@@ -104,6 +122,26 @@ function makeSamplePdf(): Uint8Array {
     const text = `BT /F1 28 Tf 72 760 Td (Billy sample, page ${i + 1}) Tj /F1 12 Tf 0 -40 Td (Select this text to try highlighting.) Tj ET`;
     objects.push(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
   }
+  // The outline: each entry an object, linked to its parent and its neighbours.
+  objects.push("");
+  const addEntries = (entries: SampleEntry[], parent: number): [first: number, last: number, count: number] => {
+    const ids = entries.map(() => (objects.push(""), objects.length));
+    const count = entries.length;
+    entries.forEach(([title, pageNo, children], i) => {
+      const id = ids[i];
+      let kids = "";
+      if (children?.length) {
+        const [first, last, n] = addEntries(children, id);
+        kids = ` /First ${first} 0 R /Last ${last} 0 R /Count -${n}`;
+      }
+      const prev = i > 0 ? ` /Prev ${ids[i - 1]} 0 R` : "";
+      const next = i < ids.length - 1 ? ` /Next ${ids[i + 1]} 0 R` : "";
+      objects[id - 1] = `<< /Title (${title}) /Parent ${parent} 0 R${prev}${next}${kids} /Dest [${2 + pageNo * 2} 0 R /XYZ null null null] >>`;
+    });
+    return [ids[0], ids[ids.length - 1], count];
+  };
+  const [first, last, count] = addEntries(sampleOutline, outlineRoot);
+  objects[outlineRoot - 1] = `<< /Type /Outlines /First ${first} 0 R /Last ${last} 0 R /Count ${count} >>`;
   let out = "%PDF-1.7\n";
   const offsets: number[] = [];
   objects.forEach((body, i) => {
@@ -155,7 +193,7 @@ export function installMock() {
       const a = args as Record<string, any>;
       switch (cmd) {
         case "app_version":
-          return "1.5.0 (mock)";
+          return "1.5.1 (mock)";
         case "plugin:webview|set_webview_zoom":
           // The real app zooms the whole window; in a browser, CSS zoom stands in.
           document.documentElement.style.setProperty("zoom", String(a.value ?? a.scaleFactor ?? 1));
@@ -163,7 +201,7 @@ export function installMock() {
         case "plugin:updater|check":
           // With ?update, pretend a newer version exists.
           return new URLSearchParams(location.search).has("update")
-            ? { rid: 1, currentVersion: "1.4.0", version: "1.5.0", date: null, body: "The reader no longer shows the Image tool, which did nothing.\n\n- Images that are already in a PDF still show.\n\n---\n\nDownload `Billy_…_x64-setup.exe` below and run it.", rawJson: {} }
+            ? { rid: 1, currentVersion: "1.5.0", version: "1.5.1", date: null, body: "The reader no longer shows the Image tool, which did nothing.\n\n- Images that are already in a PDF still show.\n\n---\n\nDownload `Billy_…_x64-setup.exe` below and run it.", rawJson: {} }
             : null;
         case "get_settings":
           return { ...appSettings };

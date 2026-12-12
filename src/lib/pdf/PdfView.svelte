@@ -19,14 +19,23 @@
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import Icon, { type IconName } from "$lib/components/Icon.svelte";
   import { loadPdfjs, openPdf, type PDFDocumentLoadingTask, type PDFDocumentProxy, type Pdfjs, type PdfSource } from "./pdfjs";
-  import Outline, { type OutlineNode } from "./Outline.svelte";
+  import Outline, { outlinePath, type OutlineNode } from "./Outline.svelte";
   import Thumbnails from "./Thumbnails.svelte";
+  import PanelResizer from "./PanelResizer.svelte";
   import AnnotationList, { type PdfAnnotation } from "./AnnotationList.svelte";
   import ToolOptions, { type OptionsTool } from "./ToolOptions.svelte";
   import { printPdf } from "./print";
   import { LASER_CURSOR } from "$lib/laser";
   import { CommentManager, type CommentRequest } from "./comments";
-  import { highlightColors, readerPrefs, setReaderPrefs, setToolOption, type ToolOptions as Tools } from "$lib/readerPrefs.svelte";
+  import {
+    highlightColors,
+    NOTES_WIDTH,
+    readerPrefs,
+    setReaderPrefs,
+    setToolOption,
+    SIDEBAR_WIDTH,
+    type ToolOptions as Tools,
+  } from "$lib/readerPrefs.svelte";
 
   let {
     source,
@@ -93,6 +102,9 @@
   let sidebarOpen = $state(untrack(() => readerPrefs.sidebar));
   let sidebarTab: "pages" | "outline" = $state(untrack(() => readerPrefs.section));
   let notesOpen = $state(untrack(() => readerPrefs.notes));
+  // Their widths, as you last dragged them; saved when a drag ends.
+  let sidebarWidth = $state(untrack(() => readerPrefs.sidebarWidth));
+  let notesWidth = $state(untrack(() => readerPrefs.notesWidth));
   $effect(() => {
     const now = { sidebar: sidebarOpen, section: sidebarTab, notes: notesOpen };
     untrack(() => {
@@ -101,7 +113,11 @@
       }
     });
   });
-  let outline: OutlineNode[] = $state([]);
+  let outline: OutlineNode[] = $state.raw([]);
+  // The outline follows your reading. An entry you click stays the current one while you're on its
+  // page, even when another entry starts on the same page.
+  let picked = $state.raw<{ path: number[]; page: number } | null>(null);
+  let outlineCurrent = $derived(picked && picked.page === page ? picked.path : outlinePath(outline, page));
 
   let findOpen = $state(false);
   let query = $state("");
@@ -175,7 +191,13 @@
         modified = false;
         onModified?.(false);
       };
-      opened.getOutline().then((items) => (outline = (items ?? []) as OutlineNode[]));
+      opened.getOutline().then(async (items) => {
+        const tree = (items ?? []) as OutlineNode[];
+        if (destroyed || !tree.length) return;
+        outline = tree;
+        const placed = await placeOutline(opened, tree);
+        if (!destroyed) outline = placed;
+      });
     } catch (err) {
       if (destroyed) return;
       loading = false;
@@ -569,8 +591,32 @@
     pageInput?.blur();
   }
 
-  function goToOutline(item: OutlineNode) {
+  function goToOutline(item: OutlineNode, path: number[]) {
+    picked = item.page ? { path, page: item.page } : null;
     if (item.dest) links?.goToDestination(item.dest as string);
+  }
+
+  /** The outline with the page each entry goes to, so it can follow your reading. */
+  async function placeOutline(pdf: PDFDocumentProxy, items: OutlineNode[]): Promise<OutlineNode[]> {
+    return Promise.all(
+      items.map(async (item) => {
+        const children = await placeOutline(pdf, item.items);
+        const own = await destinationPage(pdf, item.dest);
+        return { ...item, items: children, page: own ?? children.find((c) => c.page != null)?.page ?? null };
+      }),
+    );
+  }
+
+  async function destinationPage(pdf: PDFDocumentProxy, dest: OutlineNode["dest"]): Promise<number | null> {
+    try {
+      const explicit = typeof dest === "string" ? await pdf.getDestination(dest) : dest;
+      const target = Array.isArray(explicit) ? explicit[0] : null;
+      if (Number.isInteger(target)) return (target as number) + 1;
+      if (target && typeof target === "object") return (await pdf.getPageIndex(target as { num: number; gen: number })) + 1;
+    } catch {
+      // A broken destination: the entry just doesn't follow along.
+    }
+    return null;
   }
 
   // Zoom
@@ -996,22 +1042,31 @@
 
   <div class="body">
     {#if sidebarOpen}
-      <aside class="sidebar">
+      <aside class="side-panel" style:width="{sidebarWidth}px">
         <div class="tabs" role="tablist">
           <button role="tab" aria-selected={sidebarTab === "pages"} class:on={sidebarTab === "pages"} onclick={() => (sidebarTab = "pages")}>Pages</button>
           <button role="tab" aria-selected={sidebarTab === "outline"} class:on={sidebarTab === "outline"} onclick={() => (sidebarTab = "outline")}>Outline</button>
         </div>
         <div class="side-scroll" role="tabpanel">
           {#if sidebarTab === "pages" && doc}
-            <Thumbnails {doc} current={page} {rotation} onGo={goTo} />
+            <Thumbnails {doc} current={page} {rotation} width={Math.max(120, sidebarWidth - 80)} onGo={goTo} />
           {:else if sidebarTab === "outline"}
             {#if outline.length}
-              <Outline items={outline} onGo={goToOutline} />
+              <Outline items={outline} current={outlineCurrent} onGo={goToOutline} />
             {:else}
               <p class="muted empty">This document has no outline.</p>
             {/if}
           {/if}
         </div>
+        <PanelResizer
+          bind:width={sidebarWidth}
+          min={SIDEBAR_WIDTH.min}
+          max={SIDEBAR_WIDTH.max}
+          initial={SIDEBAR_WIDTH.default}
+          edge="right"
+          label="Resize the pages and outline panel"
+          onDone={(w) => setReaderPrefs({ sidebarWidth: w })}
+        />
       </aside>
     {/if}
 
@@ -1080,7 +1135,16 @@
     </div>
 
     {#if notesOpen}
-      <aside class="notes-panel" aria-label="Notes">
+      <aside class="notes-panel" aria-label="Notes" style:width="{notesWidth}px">
+        <PanelResizer
+          bind:width={notesWidth}
+          min={NOTES_WIDTH.min}
+          max={NOTES_WIDTH.max}
+          initial={NOTES_WIDTH.default}
+          edge="left"
+          label="Resize the notes panel"
+          onDone={(w) => setReaderPrefs({ notesWidth: w })}
+        />
         <header>
           <h2>Notes{#if listed?.length} <span class="count">{listed.length}</span>{/if}</h2>
           <button class="icon-btn" aria-label="Close notes" title="Close" onclick={() => (notesOpen = false)}><Icon name="x" size={13} /></button>
@@ -1245,11 +1309,12 @@
     min-height: 0;
   }
 
-  .sidebar {
+  /* Not "sidebar": PDF.js 6 styles that class name itself (rounded, with a shadow). */
+  .side-panel {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: none;
-    width: 200px;
     border-right: 1px solid var(--line);
     background: var(--panel);
   }
@@ -1289,10 +1354,10 @@
 
   /* Notes: their own panel on the right. */
   .notes-panel {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: none;
-    width: 260px;
     border-left: 1px solid var(--line);
     background: var(--panel);
   }
@@ -1333,6 +1398,7 @@
       right: 0;
       bottom: 0;
       z-index: 8;
+      max-width: calc(100% - 40px);
       box-shadow: var(--shadow);
     }
   }
@@ -1399,7 +1465,7 @@
   /* Presenting: the page alone, on black. */
   .presenting > .toolbar,
   .presenting > .findbar,
-  .presenting .sidebar,
+  .presenting .side-panel,
   .presenting .notes-panel {
     display: none;
   }

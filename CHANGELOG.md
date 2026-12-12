@@ -2,6 +2,19 @@
 
 Each release starts with a one-line summary. Billy's update banner shows that line, and the release page on GitHub shows the whole section.
 
+## 1.5.1 (12 December 2026)
+
+The outline follows your reading, and you can make the reader's side panels wider.
+
+**New**
+
+- **The outline follows your reading.** As you scroll or turn pages, the outline marks the entry for the page you're on and keeps it in view. The section it is in opens by itself, and closes again when you read past it. Sections you open or close yourself stay as you left them.
+- **Wider side panels.** Drag the inner edge of the Pages and Outline panel or the Notes panel to make it wider or narrower. Double-click the edge for the usual width. Billy remembers the widths. Page thumbnails grow with the panel.
+
+**Changed**
+
+- The Pages and Outline panel has square corners, like the rest of the reader.
+
 ## 1.5.0 (11 December 2026)
 
 You can comment on your highlights in PDFs, right from the highlight.
