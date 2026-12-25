@@ -51,7 +51,7 @@
 
 <header class="titlebar" class:reading class:blurred={!focused} data-tauri-drag-region>
   <div class="side" data-tauri-drag-region>
-    <img class="mark" src="/billy-mark.svg" alt="" width="15" height="19" draggable="false" />
+    <img class="mark" src="/billy-mark-small.svg" alt="" width="14" height="18" draggable="false" />
     <span class="name display">Billy</span>
   </div>
   <div class="rest" data-tauri-drag-region></div>

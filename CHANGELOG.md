@@ -2,6 +2,15 @@
 
 Each release starts with a one-line summary. Billy's update banner shows that line, and the release page on GitHub shows the whole section.
 
+## 1.5.2 (25 December 2026)
+
+Billy's icon is sharper, above all in the taskbar and the title bar.
+
+**Changed**
+
+- **A refined icon.** It is still a B made of nine stacked books, in the same colors. The B is easier to read, the edge around the tile is thinner, and the books have some depth.
+- **Sharp at small sizes.** The small icons are now drawn for their size instead of shrunk from the big one, so the books no longer blur together. Windows may show the old icon for a while after you update.
+
 ## 1.5.1 (12 December 2026)
 
 The outline follows your reading, and you can make the reader's side panels wider.

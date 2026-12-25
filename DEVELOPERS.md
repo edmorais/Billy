@@ -62,17 +62,13 @@ The tests include checks that scanning, syncing and making thumbnails never chan
 
 ## Icons
 
-`scripts/make-icons.mjs` draws the app icon (`src-tauri/icons/icon-source.svg`) and the mark used inside the app (`static/billy-mark.svg`). After changing it:
+`scripts/make-icons.mjs` draws the app icon and makes every icon file in `src-tauri/icons` from it, with the Tauri CLI. It also draws the marks used inside the app (`static/billy-mark.svg`, and `static/billy-mark-small.svg` for the title bar) and the favicon. After changing it:
 
 ```powershell
 node scripts\make-icons.mjs
 ```
 
-```powershell
-npm run tauri icon src-tauri/icons/icon-source.svg
-```
-
-Then delete the `android` and `ios` folders that the second command also creates in `src-tauri/icons`.
+Up to 64 px, the script draws the icon again for each size, so the books stay sharp. Don't run `npm run tauri icon` on its own: it replaces those sizes with shrunk copies of the big drawing.
 
 ## Building
 
@@ -107,11 +103,11 @@ Every release needs notes in `CHANGELOG.md`: a `## <version> (date)` heading, a 
 2. Commit, then tag the commit with the same version and push the tag:
 
 ```powershell
-git tag v1.5.1
+git tag v1.5.2
 ```
 
 ```powershell
-git push origin v1.5.1
+git push origin v1.5.2
 ```
 
 The Release workflow (`.github/workflows/release.yml`) checks that the tag matches the version, runs the tests, builds and signs Billy, and publishes a GitHub Release with the installer and `latest.json`.
